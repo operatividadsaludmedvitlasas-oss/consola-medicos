@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CALL CENTER</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+  <style>
+    :root {
+      --bg: #eef2f6; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #cbd5e1; --primary: #0f766e; --amber: #d97706;
+      --blue: #2563eb; --indigo: #4f46e5; --green: #15803d; --red: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .wrap { max-width: 1360px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    h1, h2, h3 { margin: 0; }
+    h1 { font-size: 1.3rem; }
+    h3 { font-size: 1rem; margin-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .kpi small { color: var(--muted); font-size: 0.76rem; display: block; }
+    .kpi b { font-size: 1.4rem; display: block; margin-top: 4px; }
+    input, select, textarea, button { padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border); font-size: 0.88rem; }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.sec { background: #475569; }
+    button.danger { background: var(--red); }
+    button.sm { padding: 5px 8px; font-size: 0.78rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+    th { font-size: 0.72rem; text-transform: uppercase; color: var(--muted); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.73rem; font-weight: 700; color: #fff; }
+    .Pendiente { background: var(--amber); }
+    .Avanzando { background: var(--blue); }
+    .Llegada { background: var(--indigo); }
+    .IngresoC3 { background: #0284c7; }
+    .FinalizacionC1 { background: var(--green); }
+    .code-tag { font-family: ui-monospace, monospace; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 0.8rem; }
+    pre.box { background: #f8fafc; border: 1px dashed #94a3b8; padding: 10px; border-radius: 8px; white-space: pre-wrap; font-size: 0.82rem; margin: 8px 0 0; }
+    .hidden { display: none !important; }
+    .login-box { max-width: 400px; margin: 48px auto; }
+    .search-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .sync-pill { font-size: 0.78rem; padding: 4px 9px; border-radius: 999px; background: #e2e8f0; color: #0f172a; font-weight: 600; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 9px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px; }
+    .chip button { background: transparent; color: #dc2626; padding: 0 2px; font-weight: 700; }
+    .paste-zone { border: 1px dashed #0f766e; background: #f0fdfa; border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; color: #0f766e; margin-top: 8px; }
+    .thumb-ficha { max-height: 76px; border-radius: 6px; border: 1px solid #cbd5e1; margin-top: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="secLogin" class="card login-box">
+      <h2 style="margin-bottom:6px;">CALL CENTER</h2>
+      <p style="margin:0 0 12px; color:var(--muted); font-size:0.84rem;">
+        Acceso exclusivo para Call Center.<br>
+      </p>
+      <form id="formLoginCC" style="display:grid; gap:10px;">
+        <input id="ccUser" placeholder="USUARIO" required />
+        <input id="ccPass" type="CONTRASEÑA" placeholder="Clave" required />
+        <button type="submit">INGRESAR</button>
+      </form>
+      <p id="ccErr" style="color:#dc2626; font-size:0.82rem; margin:8px 0 0;"></p>
+    </div>
+
+    <div id="secApp" class="hidden">
+      <div class="topbar">
+        <div>
+          <h1>LEXIS S.A.S</h1>
+          <small id="subtituloCC" style="color:var(--muted)"></small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <span id="estadoNube" class="sync-pill">Nube: Conectando...</span>
+          <button class="sec sm" onclick="sincronizarDesdeNube()">↻ REFRESCAR</button>
+          <button class="sec sm" onclick="toggleConfigCC()">⚙ CONFIGURACIÓN</button>
+          <button class="sec sm" onclick="copiarReporteDia()">REPORTE TOTAL ATENCIONES</button>
+          <button class="sec sm" onclick="cerrarSesion()">CERRAR SESIÓN</button>
+        </div>
+      </div>
+
+      <div class="kpis" id="kpisCC"></div>
+
+      <div class="card">
+        <h3>INGRESOS ATENCIÓNES POR SEGURO(Hoy)</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Seguro</th>
+                <th>Ingresadas</th>
+                <th>Asistidas</th>
+                <th>Finalizadas</th>
+                <th>Pendientes</th>
+              </tr>
+            </thead>
+            <tbody id="tbodySegurosDia"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="panelConfigCC" class="card hidden" style="border-color:#0f766e;">
+        <h3>⚙CONFIGURACIÓN TURNOS,MÉDICOS,OPERADORES,VEHÍCULOS</h3>
+
+        <p style="margin:0 0 6px; font-weight:600; font-size:0.88rem;">1. Fijar turno de 24 horas (Médico y Unidad)</p>
+        <div class="grid" style="margin-bottom:10px;">
+          <select id="turnoEmpresa" onchange="poblarConfigEmpresa()">
+            <option value="SALUDMEDVITAL S.A.S">SALUDMEDVITAL S.A.S</option>
+            <option value="ALFAMED S.A.S">ALFAMED S.A.S</option>
+          </select>
+          <select id="turnoUnidad"></select>
+          <select id="turnoMedico"></select>
+          <button type="button" onclick="guardarTurno24h()">Guardar turno 24h</button>
+        </div>
+        <div id="resumenTurnos24h" style="margin-bottom:14px; font-size:0.83rem; color:var(--muted);"></div>
+
+        <p style="margin:0 0 6px; font-weight:600; font-size:0.88rem;">2. Añadir o gestionar médicos por empresa</p>
+        <div class="grid">
+          <select id="extraMedEmpresa" onchange="renderListaMedicosConfig()">
+            <option value="SALUDMEDVITAL S.A.S">SALUDMEDVITAL S.A.S</option>
+            <option value="ALFAMED S.A.S">ALFAMED S.A.S</option>
+          </select>
+          <input id="extraMedNombre" placeholder="Nombre del médico (ej. Dr. Juan Pérez)" />
+          <input id="extraMedUser" placeholder="Usuario tablet (ej. sm_med5)" />
+          <input id="extraMedPass" placeholder="Clave acceso" value="1234" />
+          <button type="button" onclick="agregarMedicoExtra()">+ Añadir médico</button>
+        </div>
+        <div id="listaMedicosConfig" class="chip-list" style="margin-bottom:14px;"></div>
+
+        <p style="margin:0 0 6px; font-weight:600; font-size:0.88rem;">3. Añadir o gestionar operadores por empresa</p>
+        <div class="grid">
+          <select id="opEmpresa" onchange="renderListaOperadoresConfig()">
+            <option value="SALUDMEDVITAL S.A.S">SALUDMEDVITAL S.A.S</option>
+            <option value="ALFAMED S.A.S">ALFAMED S.A.S</option>
+          </select>
+          <input id="nuevoOperadorNombre" placeholder="Nombre completo del operador" />
+          <button type="button" onclick="agregarOperador()">+ Añadir operador</button>
+        </div>
+        <div id="listaOperadoresConfig" class="chip-list" style="margin-bottom:14px;"></div>
+
+        <p style="margin:0 0 6px; font-weight:600; font-size:0.88rem;">4. Añadir vehículo por empresa</p>
+        <div class="grid">
+          <select id="flotaEmpresa">
+            <option value="SALUDMEDVITAL S.A.S">SALUDMEDVITAL S.A.S</option>
+            <option value="ALFAMED S.A.S">ALFAMED S.A.S</option>
+          </select>
+          <input id="nuevoVehiculo" placeholder="Ej. DELTA 4 o ALFA 4" />
+          <button type="button" onclick="agregarVehiculo()">+ Añadir vehículo</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>INGRESAR ATENCIÓN</h3>
+        <div class="grid" style="margin-bottom:10px;">
+          <select id="ccEmpresa" onchange="poblarUnidadesCC()">
+            <option value="SALUDMEDVITAL S.A.S">SALUDMEDVITAL S.A.S</option>
+            <option value="ALFAMED S.A.S">ALFAMED S.A.S</option>
+          </select>
+          <select id="ccTipoIngreso" onchange="cambiarFormatoIngreso()">
+            <option value="llamada_sms">INGRESAR DATOS</option>
+            <option value="ficha_medica">CARGAR FICHA(Imagen / PDF)</option>
+          </select>
+          <select id="ccSeguro"></select>
+          <input id="nuevoSeguroInput" placeholder="Nuevo seguro (opcional)" />
+          <button type="button" class="sec" onclick="agregarSeguro()">+ Añadir seguro</button>
+        </div>
+
+        <form id="formServicio">
+          <div id="fmtLlamadaSms" class="grid">
+            <input id="ls_apellidosNombres" placeholder="Apellidos y nombres" required />
+            <input id="ls_edad" placeholder="Edad" required />
+            <input id="ls_cedula" placeholder="Cédula" required />
+            <input id="ls_motivo" placeholder="Motivo de consulta" required />
+            <input id="ls_sector" placeholder="Sector del domicilio" required />
+            <input id="ls_direccion" placeholder="Dirección del domicilio" required />
+            <input id="ls_contacto" placeholder="Número de contacto" required />
+          </div>
+
+          <div id="fmtFichaMedica" class="hidden">
+            <div class="grid">
+              <input id="fm_apellidosNombres" placeholder="Apellidos y nombres" />
+              <input id="fm_sectorDir" placeholder="Sector o dirección" />
+              <input id="fm_fichaRef" placeholder="Código o nota de ficha (opcional)" />
+              <input id="fm_archivo" type="file" accept="image/*,.pdf" />
+            </div>
+            <div class="paste-zone">
+              Tip rápido: Selecciona la imagen de WhatsApp arriba o cópiala en WhatsApp Web y presiona <b>Ctrl + V</b> aquí (se comprime automáticamente).
+              <div id="ccPreviewFicha"></div>
+            </div>
+          </div>
+
+          <div class="grid" style="margin-top:10px;">
+            <select id="ccUnidad"></select>
+            <button id="btnRegistrarAtencion" type="submit">+ INGRESAR ATENCIÓN</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h3 style="margin:0">Control de pendientes, asistidas y avances</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="filtroEmpresa" onchange="render()">
+              <option value="ALL">Ambas empresas</option>
+              <option value="SALUDMEDVITAL S.A.S">SALUDMEDVITAL S.A.S</option>
+              <option value="ALFAMED S.A.S">ALFAMED S.A.S</option>
+            </select>
+            <select id="filtroEstado" onchange="render()">
+              <option value="ALL">Todos los estados</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="Avanzando">Avanzando / Recibido</option>
+              <option value="Llegada">Llegada al lugar</option>
+              <option value="IngresoC3">Ingreso con paciente (C3)</option>
+              <option value="FinalizacionC1">Finalización (C1)</option>
+            </select>
+            <input id="buscarCodigo" placeholder="Buscar código, paciente, seguro..." oninput="render()" />
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Código / Hora</th>
+                <th>Empresa / Seguro</th>
+                <th>Paciente / Detalle / Ficha</th>
+                <th>Unidad / Médico</th>
+                <th>Estado / Tiempos</th>
+                <th>Cierre</th>
+                <th>Despacho</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyCC"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Cierre consolidado para el seguro</h3>
+        <div class="search-row">
+          <span style="font-size:1.1rem;" aria-hidden="true">🔍</span>
+          <input id="lupaCierre" placeholder="Buscar atención por código único o nombre del paciente..." oninput="filtrarSelectorCierre()" style="flex:1;" />
+        </div>
+        <select id="selCierreCC" onchange="mostrarCierreCC()" style="width:100%;"></select>
+        <pre id="boxCierreCC" class="box">Selecciona o busca un caso para ver su cierre.</pre>
+        <button type="button" class="sec sm" style="margin-top:8px;" onclick="copiarBox('boxCierreCC')">Copiar cierre para seguro</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://pgfoosefrgkjoeffapjf.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_z8-Xr2JNGB5wTnV4bF3hRg_y036Wzgu";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const USUARIOS_CC = {
+      cc1: { pass: "1234", nombre: "Operador Call Center 1" },
+      cc2: { pass: "1234", nombre: "Operador Call Center 2" }
+    };
+
+    const SEGUROS_INICIALES = [
+      "MEC", "CRUZ BLANCA", "PLAN VITAL", "PLUSMEDICAL", "HOTEL DANN CARLTON",
+      "CLINICA BELLAVISTA", "NORHOSPITAL", "PALIT", "CONFIAMED", "BMI",
+      "PLANETT ASIST", "PARTICULAR ATENCION", "TRANSPORTE PARTICULAR"
+    ];
+
+    const OPERADORES_INICIALES = { "SALUDMEDVITAL S.A.S": [], "ALFAMED S.A.S": [] };
+
+    const FLOTA_INICIAL = {
+      "SALUDMEDVITAL S.A.S": ["DELTA 1", "DELTA 2", "DELTA 3"],
+      "ALFAMED S.A.S": ["ALFA 2", "ALFA 3", "MOVIL 1", "MOVIL 2"]
+    };
+
+    const MEDICOS_INICIALES = {
+      "SALUDMEDVITAL S.A.S": [
+        { user: "sm_med1", pass: "1234", nombre: "Dra. Valeria Paredes" },
+        { user: "sm_med2", pass: "1234", nombre: "Dr. Carlos Zambrano" },
+        { user: "sm_med3", pass: "1234", nombre: "Dra. Andrea Cevallos" },
+        { user: "sm_med4", pass: "1234", nombre: "Dr. Diego Morales" }
+      ],
+      "ALFAMED S.A.S": [
+        { user: "af_med1", pass: "1234", nombre: "Dr. Andrés Viteri" },
+        { user: "af_med2", pass: "1234", nombre: "Dra. Camila Ortiz" },
+        { user: "af_med3", pass: "1234", nombre: "Dr. Luis Andrade" },
+        { user: "af_med4", pass: "1234", nombre: "Dra. Sofía Mera" },
+        { user: "af_med5", pass: "1234", nombre: "Dr. Esteban Raza" },
+        { user: "af_med6", pass: "1234", nombre: "Dra. Paola Guamán" },
+        { user: "af_med7", pass: "1234", nombre: "Dr. Jorge Benítez" },
+        { user: "af_med8", pass: "1234", nombre: "Dra. Natalia Córdova" },
+        { user: "af_med9", pass: "1234", nombre: "Dr. Martín Jaramillo" },
+        { user: "af_med10", pass: "1234", nombre: "Dra. Gabriela Loor" }
+      ]
+    };
+
+    const TURNOS_INICIALES = {
+      "SALUDMEDVITAL S.A.S": { "DELTA 1": "Dra. Valeria Paredes" },
+      "ALFAMED S.A.S": { "ALFA 2": "Dr. Andrés Viteri" }
+    };
+
+    const ESTADOS_META = {
+      Pendiente: { label: "Pendiente", cls: "Pendiente" },
+      Avanzando: { label: "Avanzando / Recibido", cls: "Avanzando" },
+      Llegada: { label: "Llegada al lugar", cls: "Llegada" },
+      IngresoC3: { label: "Ingreso con paciente (C3)", cls: "IngresoC3" },
+      FinalizacionC1: { label: "Finalización (C1)", cls: "FinalizacionC1" }
+    };
+
+    let estadoApp = {
+      casos: [],
+      flota: FLOTA_INICIAL,
+      turnos: TURNOS_INICIALES,
+      medicos: MEDICOS_INICIALES,
+      seguros: SEGUROS_INICIALES,
+      operadores: OPERADORES_INICIALES
+    };
+
+    let sesionCC = null;
+    let archivoFilePendiente = null;
+
+    function hoyISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function horaNow() { return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+    function setEstadoNube(txt) { const el = document.getElementById("estadoNube"); if (el) el.textContent = txt; }
+
+    function esAsistida(c) {
+      return ["Avanzando", "Llegada", "IngresoC3", "FinalizacionC1"].includes(c.estado) || Boolean(c.cierre);
+    }
+
+    function esFinalizada(c) {
+      return c.estado === "FinalizacionC1" || Boolean(c.cierre);
+    }
+
+    function esPendiente(c) {
+      return !esAsistida(c) && (c.estado === "Pendiente" || !c.estado);
+    }
+
+    function normalizarOperadores(raw) {
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        return {
+          "SALUDMEDVITAL S.A.S": Array.isArray(raw["SALUDMEDVITAL S.A.S"]) ? raw["SALUDMEDVITAL S.A.S"] : [],
+          "ALFAMED S.A.S": Array.isArray(raw["ALFAMED S.A.S"]) ? raw["ALFAMED S.A.S"] : []
+        };
+      }
+      return { "SALUDMEDVITAL S.A.S": [], "ALFAMED S.A.S": [] };
+    }
+
+    function aplicarEstado(row) {
+      if (!row) return;
+      estadoApp = {
+        casos: Array.isArray(row.casos) ? row.casos : [],
+        flota: row.flota && Object.keys(row.flota).length ? row.flota : FLOTA_INICIAL,
+        turnos: row.turnos && Object.keys(row.turnos).length ? row.turnos : TURNOS_INICIALES,
+        medicos: row.medicos && Object.keys(row.medicos).length ? row.medicos : MEDICOS_INICIALES,
+        seguros: Array.isArray(row.seguros) && row.seguros.length ? row.seguros : SEGUROS_INICIALES,
+        operadores: normalizarOperadores(row.operadores)
+      };
+      if (sesionCC) {
+        poblarSeguros();
+        poblarConfigEmpresa();
+        poblarUnidadesCC();
+        renderListaMedicosConfig();
+        renderListaOperadoresConfig();
+        render();
+      }
+    }
+
+    async function sincronizarDesdeNube() {
+      setEstadoNube("Nube: Sincronizando...");
+      const { data, error } = await sb
+        .from("operacion_estado")
+        .select("*")
+        .eq("id", "principal")
+        .maybeSingle();
+
+      if (error) { setEstadoNube("Nube Error: " + error.message); return; }
+      if (!data) { await guardarEnNube(); return; }
+      setEstadoNube("Nube: En vivo");
+      aplicarEstado(data);
+    }
+
+    async function guardarEnNube() {
+      if (sesionCC) {
+        poblarSeguros();
+        poblarConfigEmpresa();
+        poblarUnidadesCC();
+        renderListaMedicosConfig();
+        renderListaOperadoresConfig();
+        render();
+      }
+      setEstadoNube("Nube: Guardando...");
+      const { error } = await sb
+        .from("operacion_estado")
+        .upsert({
+          id: "principal",
+          casos: estadoApp.casos,
+          flota: estadoApp.flota,
+          turnos: estadoApp.turnos,
+          medicos: estadoApp.medicos,
+          seguros: estadoApp.seguros,
+          operadores: estadoApp.operadores,
+          actualizado_en: new Date().toISOString()
+        }, { onConflict: "id" });
+
+      setEstadoNube(error ? "Nube Error: " + error.message : "Nube: En vivo");
+    }
+
+    sb.channel("rt-callcenter")
+      .on("postgres_changes", { event: "*", schema: "public", table: "operacion_estado", filter: "id=eq.principal" },
+        (payload) => {
+          if (payload.new) {
+            setEstadoNube("Nube: En vivo");
+            aplicarEstado(payload.new);
+          }
+        })
+      .subscribe();
+
+    document.getElementById("formLoginCC").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const u = document.getElementById("ccUser").value.trim();
+      const p = document.getElementById("ccPass").value.trim();
+      const cred = USUARIOS_CC[u];
+      if (!cred || cred.pass !== p) {
+        document.getElementById("ccErr").textContent = "Usuario o clave incorrectos.";
+        return;
+      }
+      sesionCC = { usuario: u, nombre: cred.nombre };
+      document.getElementById("ccErr").textContent = "";
+      document.getElementById("secLogin").classList.add("hidden");
+      document.getElementById("secApp").classList.remove("hidden");
+      document.getElementById("subtituloCC").textContent = `${cred.nombre} · Fecha: ${hoyISO()}`;
+      await sincronizarDesdeNube();
+      poblarSeguros();
+      poblarConfigEmpresa();
+      poblarUnidadesCC();
+      renderListaMedicosConfig();
+      renderListaOperadoresConfig();
+      cambiarFormatoIngreso();
+      render();
+    });
+
+    function cerrarSesion() {
+      sesionCC = null;
+      document.getElementById("secApp").classList.add("hidden");
+      document.getElementById("secLogin").classList.remove("hidden");
+    }
+
+    function toggleConfigCC() {
+      document.getElementById("panelConfigCC").classList.toggle("hidden");
+      renderListaMedicosConfig();
+      renderListaOperadoresConfig();
+    }
+
+    function poblarSeguros(seleccionar = null) {
+      const lista = estadoApp.seguros || SEGUROS_INICIALES;
+      const sel = document.getElementById("ccSeguro");
+      const actual = seleccionar || sel.value || "MEC";
+      sel.innerHTML = lista.map(sg => `<option value="${sg}" ${sg === actual ? "selected" : ""}>${sg}</option>`).join("");
+    }
+
+    async function agregarSeguro() {
+      const inp = document.getElementById("nuevoSeguroInput");
+      const nuevo = inp.value.trim().toUpperCase();
+      if (!nuevo) return;
+      if (!estadoApp.seguros.includes(nuevo)) estadoApp.seguros.push(nuevo);
+      inp.value = "";
+      poblarSeguros(nuevo);
+      await guardarEnNube();
+    }
+
+    function poblarConfigEmpresa() {
+      const emp = document.getElementById("turnoEmpresa").value;
+      const flota = estadoApp.flota[emp] || [];
+      const medicos = estadoApp.medicos[emp] || [];
+      document.getElementById("turnoUnidad").innerHTML = flota.map(u => `<option value="${u}">${u}</option>`).join("");
+      document.getElementById("turnoMedico").innerHTML = medicos.map(m => `<option value="${m.nombre}">${m.nombre}</option>`).join("");
+    }
+
+    async function guardarTurno24h() {
+      const emp = document.getElementById("turnoEmpresa").value;
+      const uni = document.getElementById("turnoUnidad").value;
+      const med = document.getElementById("turnoMedico").value;
+      if (!estadoApp.turnos[emp]) estadoApp.turnos[emp] = {};
+      estadoApp.turnos[emp][uni] = med;
+      await guardarEnNube();
+    }
+
+    function renderListaMedicosConfig() {
+      const emp = document.getElementById("extraMedEmpresa")?.value || "SALUDMEDVITAL S.A.S";
+      const lista = (estadoApp.medicos || {})[emp] || [];
+      const el = document.getElementById("listaMedicosConfig");
+      if (!el) return;
+      el.innerHTML = lista.map(m =>
+        `<span class="chip">${m.nombre} (<b>${m.user}</b> / ${m.pass}) <button type="button" onclick="eliminarMedico('${emp}', '${m.user}')">×</button></span>`
+      ).join("");
+    }
+
+    async function agregarMedicoExtra() {
+      const emp = document.getElementById("extraMedEmpresa").value;
+      const nombre = document.getElementById("extraMedNombre").value.trim();
+      const user = document.getElementById("extraMedUser").value.trim();
+      const pass = document.getElementById("extraMedPass").value.trim() || "1234";
+      if (!nombre || !user) return;
+      if (!estadoApp.medicos[emp]) estadoApp.medicos[emp] = [];
+      const existe = estadoApp.medicos[emp].find(m => m.user === user);
+      if (existe) { existe.nombre = nombre; existe.pass = pass; }
+      else { estadoApp.medicos[emp].push({ user, pass, nombre }); }
+      document.getElementById("extraMedNombre").value = "";
+      document.getElementById("extraMedUser").value = "";
+      await guardarEnNube();
+    }
+
+    async function eliminarMedico(emp, user) {
+      estadoApp.medicos[emp] = (estadoApp.medicos[emp] || []).filter(m => m.user !== user);
+      await guardarEnNube();
+    }
+
+    function renderListaOperadoresConfig() {
+      const emp = document.getElementById("opEmpresa")?.value || "SALUDMEDVITAL S.A.S";
+      const ops = normalizarOperadores(estadoApp.operadores);
+      const lista = ops[emp] || [];
+      const el = document.getElementById("listaOperadoresConfig");
+      if (!el) return;
+      el.innerHTML = lista.length
+        ? lista.map((op, i) => `<span class="chip">${op} <button type="button" onclick="eliminarOperador('${emp}', ${i})">×</button></span>`).join("")
+        : `<small style="color:var(--muted)">Sin operadores registrados aún en ${emp}.</small>`;
+    }
+
+    async function agregarOperador() {
+      const emp = document.getElementById("opEmpresa").value;
+      const inp = document.getElementById("nuevoOperadorNombre");
+      const nombre = inp.value.trim();
+      if (!nombre) return;
+      estadoApp.operadores = normalizarOperadores(estadoApp.operadores);
+      if (!estadoApp.operadores[emp].includes(nombre)) estadoApp.operadores[emp].push(nombre);
+      inp.value = "";
+      await guardarEnNube();
+    }
+
+    async function eliminarOperador(emp, idx) {
+      estadoApp.operadores = normalizarOperadores(estadoApp.operadores);
+      estadoApp.operadores[emp].splice(idx, 1);
+      await guardarEnNube();
+    }
+
+    async function agregarVehiculo() {
+      const emp = document.getElementById("flotaEmpresa").value;
+      const nombre = document.getElementById("nuevoVehiculo").value.trim().toUpperCase();
+      if (!nombre) return;
+      if (!estadoApp.flota[emp]) estadoApp.flota[emp] = [];
+      if (!estadoApp.flota[emp].includes(nombre)) estadoApp.flota[emp].push(nombre);
+      document.getElementById("nuevoVehiculo").value = "";
+      await guardarEnNube();
+    }
+
+    function poblarUnidadesCC() {
+      const emp = document.getElementById("ccEmpresa").value;
+      const flota = estadoApp.flota[emp] || [];
+      document.getElementById("ccUnidad").innerHTML =
+        `<option value="">Sin asignar (Pendiente)</option>` +
+        flota.map(u => `<option value="${u}">${u}</option>`).join("");
+    }
+
+    function cambiarFormatoIngreso() {
+      const tipo = document.getElementById("ccTipoIngreso").value;
+      const esLlamada = tipo === "llamada_sms";
+      document.getElementById("fmtLlamadaSms").classList.toggle("hidden", !esLlamada);
+      document.getElementById("fmtFichaMedica").classList.toggle("hidden", esLlamada);
+      ["ls_apellidosNombres", "ls_edad", "ls_cedula", "ls_motivo", "ls_sector", "ls_direccion", "ls_contacto"]
+        .forEach(id => { document.getElementById(id).required = esLlamada; });
+      ["fm_apellidosNombres", "fm_sectorDir"]
+        .forEach(id => { document.getElementById(id).required = !esLlamada; });
+    }
+
+    function comprimirImagenSiAplica(file, maxAncho = 1280, calidad = 0.78) {
+      return new Promise((resolve) => {
+        if (!file || !file.type || !file.type.startsWith("image/")) {
+          resolve(file);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxAncho) {
+              h = Math.round((h * maxAncho) / w);
+              w = maxAncho;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+
+            canvas.toBlob((blob) => {
+              if (!blob) { resolve(file); return; }
+              const baseName = (file.name || "ficha").replace(/\.[^.]+$/, "");
+              const comprimido = new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+              resolve(comprimido.size < file.size ? comprimido : file);
+            }, "image/jpeg", calidad);
+          };
+          img.onerror = () => resolve(file);
+          img.src = ev.target.result;
+        };
+        reader.onerror = () => resolve(file);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function formatKB(bytes) {
+      return `${Math.max(1, Math.round((bytes || 0) / 1024))} KB`;
+    }
+
+    async function mostrarPreviewArchivo(file) {
+      archivoFilePendiente = null;
+      const box = document.getElementById("ccPreviewFicha");
+      if (!file) { box.innerHTML = ""; return; }
+
+      const procesado = await comprimirImagenSiAplica(file);
+      archivoFilePendiente = procesado;
+
+      if (procesado.type.startsWith("image/")) {
+        const url = URL.createObjectURL(procesado);
+        box.innerHTML = `
+          <div style="margin-top:6px;">
+            Imagen lista: <b>${procesado.name}</b> (${formatKB(procesado.size)})
+            <img class="thumb-ficha" src="${url}" alt="Vista previa ficha" />
+          </div>`;
+      } else {
+        box.innerHTML = `<div style="margin-top:6px;">Archivo listo: <b>${procesado.name}</b> (${formatKB(procesado.size)})</div>`;
+      }
+    }
+
+    document.getElementById("fm_archivo").addEventListener("change", (e) => {
+      mostrarPreviewArchivo(e.target.files[0]);
+    });
+
+    document.addEventListener("paste", (e) => {
+      if (!sesionCC) return;
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const blob = item.getAsFile();
+          if (blob) {
+            document.getElementById("ccTipoIngreso").value = "ficha_medica";
+            cambiarFormatoIngreso();
+            const ext = (blob.type.split("/")[1] || "png").replace("jpeg", "jpg");
+            const file = new File([blob], `whatsapp_${Date.now()}.${ext}`, { type: blob.type });
+            mostrarPreviewArchivo(file);
+          }
+          break;
+        }
+      }
+    });
+
+    async function subirFichaStorage(file, codigo) {
+      if (!file) return null;
+      const listo = await comprimirImagenSiAplica(file);
+      const ext = (listo.name.split(".").pop() || "jpg").toLowerCase();
+      const path = `${hoyISO()}/${codigo}_${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from("fichas").upload(path, listo, {
+        cacheControl: "3600",
+        upsert: true,
+        contentType: listo.type || "image/jpeg"
+      });
+      if (error) {
+        alert("No se pudo subir la imagen a Storage (revisa el bucket 'fichas'): " + error.message);
+        return null;
+      }
+      const { data } = sb.storage.from("fichas").getPublicUrl(path);
+      return {
+        nombre: listo.name || `ficha.${ext}`,
+        url: data.publicUrl,
+        esImagen: listo.type.startsWith("image/")
+      };
+    }
+
+    function generarCodigoUnico(empresa) {
+      const pref = empresa === "ALFAMED S.A.S" ? "AF" : "SM";
+      const fec = hoyISO().replaceAll("-", "");
+      const n = estadoApp.casos.filter(c => c.fecha === hoyISO() && c.empresa === empresa).length + 1;
+      return `${pref}-${fec}-${String(n).padStart(3, "0")}`;
+    }
+
+    document.getElementById("formServicio").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnRegistrarAtencion");
+      btn.disabled = true;
+      btn.textContent = "Subiendo y registrando...";
+
+      try {
+        const empresa = document.getElementById("ccEmpresa").value;
+        const tipoIngreso = document.getElementById("ccTipoIngreso").value;
+        const seguro = document.getElementById("ccSeguro").value;
+        const unidad = document.getElementById("ccUnidad").value;
+        const medicoAsignado = unidad ? ((estadoApp.turnos[empresa] || {})[unidad] || "") : "";
+        const codigo = generarCodigoUnico(empresa);
+
+        let caso;
+        if (tipoIngreso === "llamada_sms") {
+          caso = {
+            codigo, fecha: hoyISO(), horaIngreso: horaNow(), empresa,
+            canal: "Llamada / SMS", seguro,
+            paciente: document.getElementById("ls_apellidosNombres").value.trim(),
+            direccion: `${document.getElementById("ls_direccion").value.trim()} (${document.getElementById("ls_sector").value.trim()}) · Tel: ${document.getElementById("ls_contacto").value.trim()}`,
+            detalleExtra: `Edad: ${document.getElementById("ls_edad").value.trim()} · CI: ${document.getElementById("ls_cedula").value.trim()} · Motivo: ${document.getElementById("ls_motivo").value.trim()}`,
+            fichaRef: "", archivo: null, unidad, medicoAsignado,
+            operador: "", estado: "Pendiente", tiempos: { Pendiente: horaNow() }, cierre: null
+          };
+        } else {
+          const archivoSubido = await subirFichaStorage(archivoFilePendiente, codigo);
+          caso = {
+            codigo, fecha: hoyISO(), horaIngreso: horaNow(), empresa,
+            canal: "Ficha médica", seguro,
+            paciente: document.getElementById("fm_apellidosNombres").value.trim(),
+            direccion: document.getElementById("fm_sectorDir").value.trim(),
+            detalleExtra: "Ingreso por ficha médica (WhatsApp)",
+            fichaRef: document.getElementById("fm_fichaRef").value.trim(),
+            archivo: archivoSubido, unidad, medicoAsignado,
+            operador: "", estado: "Pendiente", tiempos: { Pendiente: horaNow() }, cierre: null
+          };
+        }
+
+        estadoApp.casos.unshift(caso);
+        e.target.reset();
+        archivoFilePendiente = null;
+        document.getElementById("ccPreviewFicha").innerHTML = "";
+        cambiarFormatoIngreso();
+        await guardarEnNube();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "+ Registrar atención y código único";
+      }
+    });
+
+    async function asignarUnidadCC(codigo, unidad) {
+      estadoApp.casos = estadoApp.casos.map(c => {
+        if (c.codigo !== codigo) return c;
+        const medNuevo = unidad ? ((estadoApp.turnos[c.empresa] || {})[unidad] || "") : "";
+        return { ...c, unidad, medicoAsignado: medNuevo };
+      });
+      await guardarEnNube();
+    }
+
+    function copiarDespacho(codigo) {
+      const c = estadoApp.casos.find(x => x.codigo === codigo);
+      if (!c) return;
+      const txt = [
+        `🚑 DESPACHO ${c.empresa} — ${c.unidad || "SIN UNIDAD"}`,
+        `Código: ${c.codigo} | Seguro: ${c.seguro} (${c.canal})`,
+        `Paciente: ${c.paciente}`,
+        `Ubicación: ${c.direccion}`,
+        c.detalleExtra ? `Detalle: ${c.detalleExtra}` : "",
+        `Ficha: ${c.archivo?.url || c.fichaRef || c.codigo}`
+      ].filter(Boolean).join("\n");
+      navigator.clipboard.writeText(txt).then(() => alert(`Despacho ${c.codigo} copiado.`));
+    }
+
+    function obtenerResumenSegurosDia() {
+      const fEmp = document.getElementById("filtroEmpresa")?.value || "ALL";
+      const delDia = (estadoApp.casos || []).filter(c =>
+        c.fecha === hoyISO() && (fEmp === "ALL" || c.empresa === fEmp)
+      );
+
+      const mapa = new Map();
+      for (const c of delDia) {
+        const sg = (c.seguro || "SIN SEGURO").trim().toUpperCase();
+        if (!mapa.has(sg)) {
+          mapa.set(sg, { seguro: sg, ingresadas: 0, asistidas: 0, finalizadas: 0, pendientes: 0 });
+        }
+        const item = mapa.get(sg);
+        item.ingresadas += 1;
+        if (esAsistida(c)) item.asistidas += 1;
+        if (esFinalizada(c)) item.finalizadas += 1;
+        if (esPendiente(c)) item.pendientes += 1;
+      }
+
+      return Array.from(mapa.values()).sort((a, b) => b.ingresadas - a.ingresadas || a.seguro.localeCompare(b.seguro));
+    }
+
+    function copiarReporteDia() {
+      const fEmp = document.getElementById("filtroEmpresa")?.value || "ALL";
+      const delDia = (estadoApp.casos || []).filter(c =>
+        c.fecha === hoyISO() && (fEmp === "ALL" || c.empresa === fEmp)
+      );
+      const porSeguro = obtenerResumenSegurosDia();
+
+      const totalIng = delDia.length;
+      const totalAsis = delDia.filter(esAsistida).length;
+      const totalFin = delDia.filter(esFinalizada).length;
+      const totalPend = delDia.filter(esPendiente).length;
+
+      const lineasSeguro = porSeguro.length
+        ? porSeguro.map(s =>
+            `• ${s.seguro}: Ingresadas ${s.ingresadas} | Asistidas ${s.asistidas} | Finalizadas ${s.finalizadas} | Pendientes ${s.pendientes}`
+          )
+        : ["• Sin atenciones registradas hoy."];
+
+      const txt = [
+        `📊 REPORTE DEL DÍA (${hoyISO()}) — ${fEmp === "ALL" ? "Ambas empresas" : fEmp}`,
+        `GENERAL: Ingresadas ${totalIng} | Asistidas ${totalAsis} | Finalizadas ${totalFin} | Pendientes ${totalPend}`,
+        ``,
+        `🏥 DETALLE POR SEGURO:`,
+        ...lineasSeguro
+      ].join("\n");
+
+      navigator.clipboard.writeText(txt).then(() => alert("Reporte completo por seguro copiado."));
+    }
+
+    function copiarBox(id) { navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => alert("Copiado.")); }
+
+    function filtrarSelectorCierre() {
+      const q = (document.getElementById("lupaCierre")?.value || "").trim().toLowerCase();
+      const casos = estadoApp.casos.filter(c =>
+        !q || c.codigo.toLowerCase().includes(q) || (c.paciente || "").toLowerCase().includes(q)
+      );
+      const sel = document.getElementById("selCierreCC");
+      const prev = sel.value;
+      sel.innerHTML = casos.length
+        ? casos.map(c => `<option value="${c.codigo}">${c.codigo} · ${c.paciente} · ${c.seguro} ${c.cierre ? "[CERRADO]" : ""}</option>`).join("")
+        : `<option value="">Sin coincidencias</option>`;
+      if (prev && casos.some(c => c.codigo === prev)) sel.value = prev;
+      mostrarCierreCC();
+    }
+
+    function mostrarCierreCC() {
+      const cod = document.getElementById("selCierreCC").value;
+      const c = estadoApp.casos.find(x => x.codigo === cod);
+      document.getElementById("boxCierreCC").textContent = c?.cierre?.texto || "Sin cierre registrado para este caso.";
+    }
+
+    function render() {
+      if (!sesionCC) return;
+      const casos = estadoApp.casos || [];
+      const fEmp = document.getElementById("filtroEmpresa").value;
+      const delDia = casos.filter(c => c.fecha === hoyISO() && (fEmp === "ALL" || c.empresa === fEmp));
+
+      document.getElementById("kpisCC").innerHTML = `
+        <div class="kpi"><small>Ingresadas hoy</small><b>${delDia.length}</b></div>
+        <div class="kpi"><small>Asistidas hoy</small><b style="color:var(--blue)">${delDia.filter(esAsistida).length}</b></div>
+        <div class="kpi"><small>Finalizadas (C1)</small><b style="color:var(--green)">${delDia.filter(esFinalizada).length}</b></div>
+        <div class="kpi"><small>Pendientes hoy</small><b style="color:var(--amber)">${delDia.filter(esPendiente).length}</b></div>
+      `;
+
+      const porSeguro = obtenerResumenSegurosDia();
+      document.getElementById("tbodySegurosDia").innerHTML = porSeguro.length
+        ? porSeguro.map(s => `
+            <tr>
+              <td><b>${s.seguro}</b></td>
+              <td><b>${s.ingresadas}</b></td>
+              <td><span style="color:var(--blue);font-weight:700;">${s.asistidas}</span></td>
+              <td><span style="color:var(--green);font-weight:700;">${s.finalizadas}</span></td>
+              <td><span style="color:var(--amber);font-weight:700;">${s.pendientes}</span></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Sin atenciones hoy.</td></tr>`;
+
+      const turnos = estadoApp.turnos || {};
+      const lineas = [];
+      for (const emp of Object.keys(turnos)) {
+        for (const [uni, med] of Object.entries(turnos[emp] || {})) {
+          lineas.push(`<b>${emp}</b> · ${uni}: ${med}`);
+        }
+      }
+      document.getElementById("resumenTurnos24h").innerHTML =
+        lineas.length ? lineas.join(" &nbsp;|&nbsp; ") : "Aún no hay turnos 24h fijados.";
+
+      const fEst = document.getElementById("filtroEstado").value;
+      const q = document.getElementById("buscarCodigo").value.trim().toLowerCase();
+      const flota = estadoApp.flota || {};
+
+      const filtrados = casos.filter(c => {
+        const okE = fEmp === "ALL" || c.empresa === fEmp;
+        const okS = fEst === "ALL" || c.estado === fEst;
+        const okQ = !q || [c.codigo, c.paciente, c.seguro, c.unidad, c.medicoAsignado]
+          .some(x => String(x || "").toLowerCase().includes(q));
+        return okE && okS && okQ;
+      });
+
+      document.getElementById("tbodyCC").innerHTML = filtrados.map(c => {
+        const st = ESTADOS_META[c.estado] || { label: c.estado, cls: "Pendiente" };
+        const unis = flota[c.empresa] || [];
+        const tiempos = Object.entries(c.tiempos || {}).map(([k, v]) => `${ESTADOS_META[k]?.label || k}: ${v}`).join(" | ");
+        const fileUrl = c.archivo?.url || c.archivo?.dataUrl;
+        const fichaHtml = [
+          c.fichaRef ? `Ref: ${c.fichaRef}` : "",
+          fileUrl ? `<a href="${fileUrl}" target="_blank" rel="noopener">[Ver ficha: ${c.archivo?.nombre || "imagen"}]</a>` : ""
+        ].filter(Boolean).join(" · ");
+
+        return `
+          <tr>
+            <td><span class="code-tag">${c.codigo}</span><br><small style="color:var(--muted)">${c.horaIngreso}</small></td>
+            <td><b>${c.empresa}</b><br><small style="color:var(--muted)">${c.seguro} · ${c.canal}</small></td>
+            <td>
+              <b>${c.paciente}</b><br>
+              <small style="color:var(--muted)">${c.direccion}</small><br>
+              <small>${c.detalleExtra || ""}</small>
+              ${fichaHtml ? `<br><small>${fichaHtml}</small>` : ""}
+            </td>
+            <td>
+              <select onchange="asignarUnidadCC('${c.codigo}', this.value)">
+                <option value="">Sin asignar</option>
+                ${unis.map(u => `<option value="${u}" ${c.unidad === u ? "selected" : ""}>${u}</option>`).join("")}
+              </select>
+              <br><small style="color:var(--muted)">${c.medicoAsignado || "Sin médico"}</small>
+            </td>
+            <td><span class="badge ${st.cls}">${st.label}</span><br><small style="color:var(--muted)">${tiempos}</small></td>
+            <td>${c.cierre ? `<b style="color:var(--green)">Cerrado</b><br><small>Manchester: ${c.cierre.manchester} · ${c.cierre.cie10}</small>` : `<span style="color:var(--muted)">Pendiente</span>`}</td>
+            <td><button class="sec sm" onclick="copiarDespacho('${c.codigo}')">Copiar despacho</button></td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted)">Sin registros.</td></tr>`;
+
+      filtrarSelectorCierre();
+    }
+  </script>
+</body>
+</html>

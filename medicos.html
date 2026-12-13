@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Médicos — Atención en Ruta y Cierre</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+  <style>
+    :root {
+      --bg: #eef2f6; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #cbd5e1; --primary: #0f766e; --amber: #d97706;
+      --blue: #2563eb; --indigo: #4f46e5; --green: #15803d;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    h1, h2, h3 { margin: 0; }
+    h1 { font-size: 1.3rem; }
+    h3 { font-size: 1rem; margin-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .kpi small { color: var(--muted); font-size: 0.76rem; display: block; }
+    .kpi b { font-size: 1.4rem; display: block; margin-top: 4px; }
+    input, select, textarea, button { padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border); font-size: 0.88rem; }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.sec { background: #475569; }
+    button.sm { padding: 5px 8px; font-size: 0.78rem; }
+    button.step { background: #e2e8f0; color: #0f172a; border: 1px solid #94a3b8; }
+    button.step.done { background: var(--blue); color: #fff; border-color: var(--blue); }
+    button.step.c1.done { background: var(--green); border-color: var(--green); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+    th { font-size: 0.72rem; text-transform: uppercase; color: var(--muted); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.73rem; font-weight: 700; color: #fff; }
+    .Pendiente { background: var(--amber); }
+    .Avanzando { background: var(--blue); }
+    .Llegada { background: var(--indigo); }
+    .IngresoC3 { background: #0284c7; }
+    .FinalizacionC1 { background: var(--green); }
+    .code-tag { font-family: ui-monospace, monospace; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 0.8rem; }
+    pre.box { background: #f8fafc; border: 1px dashed #94a3b8; padding: 10px; border-radius: 8px; white-space: pre-wrap; font-size: 0.82rem; margin: 8px 0 0; }
+    .hidden { display: none !important; }
+    .login-box { max-width: 420px; margin: 48px auto; }
+    .sync-pill { font-size: 0.78rem; padding: 4px 9px; border-radius: 999px; background: #e2e8f0; color: #0f172a; font-weight: 600; }
+    .ficha-panel { margin-top: 10px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; }
+    .ficha-img { max-width: 100%; max-height: 280px; border-radius: 6px; display: block; margin-top: 6px; cursor: zoom-in; border: 1px solid #e2e8f0; }
+    .ficha-btn { display: inline-block; margin-top: 6px; background: #0f766e; color: #fff; text-decoration: none; padding: 5px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; }
+    .modal-visor { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
+    .modal-visor img { max-width: 96vw; max-height: 84vh; border-radius: 8px; background: #fff; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="secLogin" class="card login-box">
+      <h2 style="margin-bottom:6px;">MÉDICOS</h2>
+      <p style="margin:0 0 12px; color:var(--muted); font-size:0.84rem;">
+        Acceso por credencial.<br>
+      </p>
+      <form id="formLoginMed" style="display:grid; gap:10px;">
+        <input id="medUser" placeholder="USUARIO" required />
+        <input id="medPass" type="CLAVE" placeholder="Clave" required />
+        <button type="submit">INGRESAR</button>
+      </form>
+      <p id="medErr" style="color:#dc2626; font-size:0.82rem; margin:8px 0 0;"></p>
+    </div>
+
+    <div id="secApp" class="hidden">
+      <div class="topbar">
+        <div>
+          <h1 id="tituloMed">MÉDICOS</h1>
+          <small id="subtituloMed" style="color:var(--muted)"></small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <span id="estadoNubeMed" class="sync-pill">Nube: Conectando...</span>
+          <button id="btnSonidoMed" type="button" class="sec sm" onclick="toggleSonidoMed()">🔔 NOTIFICACIONES</button>
+          <button type="button" class="sec sm" onclick="sonarAlertaDespacho()">🔊 Probar sonido</button>
+          <button type="button" class="sec sm" onclick="sincronizarDesdeNube(true)">↻ REFRESCAR</button>
+          <button type="button" class="sec sm" onclick="cerrarSesion()">CERRAR SESIÓN</button>
+        </div>
+      </div>
+
+      <div class="kpis" id="kpisMed"></div>
+
+      <div class="card">
+        <h3>RESUMEN MIS ATENCIONES</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Médico</th>
+                <th>Ingresadas hoy</th>
+                <th>Asistidas hoy</th>
+                <th>Finalizadas hoy</th>
+                <th>Pendientes hoy</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyMedicosHoy"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>MIS ATENCIONES POR SEGURO</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Seguro</th>
+                <th>Ingresadas</th>
+                <th>Asistidas</th>
+                <th>Finalizadas</th>
+                <th>Pendientes</th>
+              </tr>
+            </thead>
+            <tbody id="tbodySegurosMedicoHoy"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Turno asignado y operador</h3>
+        <div class="grid">
+          <div><small style="color:var(--muted)">PROVEDOR</small><br><b id="medInfoEmpresa">—</b></div>
+          <div><small style="color:var(--muted)">MÉDICO/A</small><br><b id="medInfoNombre">—</b></div>
+          <div><small style="color:var(--muted)">UNIDAD</small><br><b id="medInfoUnidad">—</b></div>
+          <div>
+            <small style="color:var(--muted)">SELECCIONE OPERADOR</small><br>
+            <select id="medOperadorSel" onchange="render()" style="width:100%; margin-top:4px;"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>ATENCIONES ASIGNADAS</h3>
+        <div id="listaCasosMedico"></div>
+      </div>
+
+      <div id="cardCierreMedico" class="card hidden">
+        <h3>Cierre de caso (Finalización C1)</h3>
+        <form id="formCierreMedico" onsubmit="guardarCierreMedico(event)" class="grid">
+          <input id="c_apellidosNombres" placeholder="Apellidos y nombres" required />
+          <input id="c_horaLlegada" placeholder="Hora de llegada (ej. 12:15)" required />
+          <input id="c_horaFin" placeholder="Hora de finalización (ej. 12:50)" required />
+          <input id="c_diagnostico" placeholder="Diagnóstico" required />
+          <input id="c_cie10" placeholder="CIE-10 (ej. J06.9)" required />
+          <select id="c_medicacion" onchange="toggleMedDetalle()">
+            <option value="No">Medicación: No</option>
+            <option value="Si">Medicación: Sí</option>
+          </select>
+          <input id="c_medDetalle" class="hidden" placeholder="Indicar qué se colocó" />
+          <select id="c_receta">
+            <option value="No">Receta: No</option>
+            <option value="Si">Receta: Sí</option>
+          </select>
+          <select id="c_reposo" onchange="toggleReposoJust()">
+            <option value="No aplica">Reposo: No aplica</option>
+            <option value="24 horas">Reposo: 24 horas</option>
+            <option value="48 horas">Reposo: 48 horas</option>
+            <option value="72 horas">Reposo: 72 horas</option>
+          </select>
+          <input id="c_just72" class="hidden" placeholder="Justificar por qué 3 días (72 horas)" />
+          <select id="c_manchester" required>
+            <option value="">Código Manchester...</option>
+            <option value="AZUL">AZUL</option>
+            <option value="VERDE">VERDE</option>
+            <option value="AMARILLO">AMARILLO</option>
+            <option value="NARANJA">NARANJA</option>
+            <option value="ROJO">ROJO</option>
+          </select>
+          <input id="c_copagoValor" type="number" step="0.01" placeholder="Valor copago" required />
+          <select id="c_copagoForma">
+            <option value="Efectivo">Pago: Efectivo</option>
+            <option value="Transferencia">Pago: Transferencia</option>
+          </select>
+          <button type="submit">Guardar cierre de caso</button>
+        </form>
+        <pre id="boxCierreMedico" class="box"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ZOOM FICHA -->
+  <div id="modalVisorFicha" class="modal-visor hidden" onclick="cerrarVisorFicha()">
+    <img id="imgVisorGrande" src="" alt="Ficha médica ampliada" />
+    <button type="button" style="margin-top:12px;" onclick="cerrarVisorFicha()">Cerrar vista ampliada</button>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://pgfoosefrgkjoeffapjf.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_z8-Xr2JNGB5wTnV4bF3hRg_y036Wzgu";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const OPERADORES_INICIALES = { "SALUDMEDVITAL S.A.S": [], "ALFAMED S.A.S": [] };
+
+    const MEDICOS_INICIALES = {
+      "SALUDMEDVITAL S.A.S": [
+        { user: "sm_med1", pass: "1234", nombre: "Dra. Valeria Paredes" },
+        { user: "sm_med2", pass: "1234", nombre: "Dr. Carlos Zambrano" },
+        { user: "sm_med3", pass: "1234", nombre: "Dra. Andrea Cevallos" },
+        { user: "sm_med4", pass: "1234", nombre: "Dr. Diego Morales" }
+      ],
+      "ALFAMED S.A.S": [
+        { user: "af_med1", pass: "1234", nombre: "Dr. Andrés Viteri" },
+        { user: "af_med2", pass: "1234", nombre: "Dra. Camila Ortiz" },
+        { user: "af_med3", pass: "1234", nombre: "Dr. Luis Andrade" },
+        { user: "af_med4", pass: "1234", nombre: "Dra. Sofía Mera" },
+        { user: "af_med5", pass: "1234", nombre: "Dr. Esteban Raza" },
+        { user: "af_med6", pass: "1234", nombre: "Dra. Paola Guamán" },
+        { user: "af_med7", pass: "1234", nombre: "Dr. Jorge Benítez" },
+        { user: "af_med8", pass: "1234", nombre: "Dra. Natalia Córdova" },
+        { user: "af_med9", pass: "1234", nombre: "Dr. Martín Jaramillo" },
+        { user: "af_med10", pass: "1234", nombre: "Dra. Gabriela Loor" }
+      ]
+    };
+
+    const TURNOS_INICIALES = {
+      "SALUDMEDVITAL S.A.S": { "DELTA 1": "Dra. Valeria Paredes" },
+      "ALFAMED S.A.S": { "ALFA 2": "Dr. Andrés Viteri" }
+    };
+
+    const ESTADOS_META = {
+      Pendiente: { label: "Pendiente", cls: "Pendiente" },
+      Avanzando: { label: "Avanzando / Recibido", cls: "Avanzando" },
+      Llegada: { label: "Llegada al lugar", cls: "Llegada" },
+      IngresoC3: { label: "Ingreso con paciente (C3)", cls: "IngresoC3" },
+      FinalizacionC1: { label: "Finalización (C1)", cls: "FinalizacionC1" }
+    };
+
+    let estadoApp = {
+      casos: [],
+      turnos: TURNOS_INICIALES,
+      medicos: MEDICOS_INICIALES,
+      operadores: OPERADORES_INICIALES
+    };
+    let sesionMed = null;
+    let codigoCierreActivo = null;
+    let sonidoHabilitado = true;
+    let audioCtx = null;
+    let asignadosConocidos = new Set();
+
+    function hoyISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function horaNow() { return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+    function setEstadoNubeMed(txt) { const el = document.getElementById("estadoNubeMed"); if (el) el.textContent = txt; }
+
+    function esAsistida(c) {
+      return ["Avanzando", "Llegada", "IngresoC3", "FinalizacionC1"].includes(c.estado) || Boolean(c.cierre);
+    }
+
+    function esFinalizada(c) {
+      return c.estado === "FinalizacionC1" || Boolean(c.cierre);
+    }
+
+    function esPendiente(c) {
+      return !esAsistida(c) && (c.estado === "Pendiente" || !c.estado);
+    }
+
+    function desbloquearAudio() {
+      if (!sonidoHabilitado) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      if (!audioCtx) audioCtx = new AudioContext();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    }
+
+    function sonarAlertaDespacho() {
+      if (!sonidoHabilitado) return;
+      desbloquearAudio();
+      if (!audioCtx) return;
+
+      const ahora = audioCtx.currentTime;
+      const compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-6, ahora);
+      compressor.knee.setValueAtTime(12, ahora);
+      compressor.ratio.setValueAtTime(8, ahora);
+      compressor.connect(audioCtx.destination);
+
+      const patron = [
+        { t: 0.00, dur: 0.16, freq: 1046 },
+        { t: 0.19, dur: 0.16, freq: 1480 },
+        { t: 0.38, dur: 0.16, freq: 1046 },
+        { t: 0.57, dur: 0.20, freq: 1480 },
+        { t: 0.95, dur: 0.16, freq: 1046 },
+        { t: 1.14, dur: 0.16, freq: 1480 },
+        { t: 1.33, dur: 0.16, freq: 1046 },
+        { t: 1.52, dur: 0.24, freq: 1480 }
+      ];
+
+      patron.forEach(({ t, dur, freq }) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, ahora + t);
+
+        gain.gain.setValueAtTime(0.001, ahora + t);
+        gain.gain.linearRampToValueAtTime(0.95, ahora + t + 0.015);
+        gain.gain.setValueAtTime(0.95, ahora + t + dur - 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, ahora + t + dur);
+
+        osc.connect(gain);
+        gain.connect(compressor);
+
+        osc.start(ahora + t);
+        osc.stop(ahora + t + dur + 0.02);
+      });
+    }
+
+    function toggleSonidoMed() {
+      sonidoHabilitado = !sonidoHabilitado;
+      document.getElementById("btnSonidoMed").textContent = sonidoHabilitado ? "🔔 Sonido: Activo" : "🔕 Sonido: Silenciado";
+      if (sonidoHabilitado) sonarAlertaDespacho();
+    }
+
+    function abrirVisorFicha(url) {
+      document.getElementById("imgVisorGrande").src = url;
+      document.getElementById("modalVisorFicha").classList.remove("hidden");
+    }
+
+    function cerrarVisorFicha() {
+      document.getElementById("modalVisorFicha").classList.add("hidden");
+      document.getElementById("imgVisorGrande").src = "";
+    }
+
+    function normalizarOperadores(raw) {
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        return {
+          "SALUDMEDVITAL S.A.S": Array.isArray(raw["SALUDMEDVITAL S.A.S"]) ? raw["SALUDMEDVITAL S.A.S"] : [],
+          "ALFAMED S.A.S": Array.isArray(raw["ALFAMED S.A.S"]) ? raw["ALFAMED S.A.S"] : []
+        };
+      }
+      return { "SALUDMEDVITAL S.A.S": [], "ALFAMED S.A.S": [] };
+    }
+
+    function poblarOperadoresMed() {
+      const sel = document.getElementById("medOperadorSel");
+      if (!sel || !sesionMed) return;
+      const actual = sel.value;
+      const ops = normalizarOperadores(estadoApp.operadores);
+      const lista = ops[sesionMed.empresa] || [];
+      sel.innerHTML = lista.length
+        ? lista.map(op => `<option value="${op}" ${op === actual ? "selected" : ""}>${op}</option>`).join("")
+        : `<option value="">Sin operadores registrados en ${sesionMed.empresa}</option>`;
+    }
+
+    function obtenerUnidadFijada(empresa, nombreMedico) {
+      const turnos = (estadoApp.turnos || {})[empresa] || {};
+      const entry = Object.entries(turnos).find(([, med]) => med === nombreMedico);
+      return entry ? entry[0] : "Sin unidad fijada (24h)";
+    }
+
+    function obtenerCasosAsignadosMedico(casos, med, turnos) {
+      const empTurnos = (turnos || {})[med.empresa] || {};
+      const entry = Object.entries(empTurnos).find(([, nombre]) => nombre === med.nombre);
+      const uniFijada = entry ? entry[0] : null;
+
+      return (casos || []).filter(c => {
+        if (c.empresa !== med.empresa) return false;
+        if (c.unidad) {
+          return uniFijada ? c.unidad === uniFijada : c.medicoAsignado === med.nombre;
+        }
+        return c.medicoAsignado === med.nombre;
+      });
+    }
+
+    function revisarNuevasAtencionesMedico(casosActuales) {
+      if (!sesionMed) return;
+      const mios = obtenerCasosAsignadosMedico(casosActuales, sesionMed, estadoApp.turnos);
+      const codigosVigentes = new Set(mios.map(c => c.codigo));
+
+      for (const cod of Array.from(asignadosConocidos)) {
+        if (!codigosVigentes.has(cod)) asignadosConocidos.delete(cod);
+      }
+
+      const recienAsignados = mios.filter(c => !asignadosConocidos.has(c.codigo) && !esFinalizada(c));
+      mios.forEach(c => asignadosConocidos.add(c.codigo));
+
+      if (recienAsignados.length > 0) {
+        sonarAlertaDespacho();
+        const c = recienAsignados[0];
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification(`Atención asignada: ${c.codigo}`, {
+            body: `${c.paciente} · ${c.seguro} · ${c.direccion}`,
+            tag: c.codigo
+          });
+        }
+      }
+    }
+
+    function aplicarEstado(row, notificar = true) {
+      if (!row) return;
+      estadoApp = {
+        casos: Array.isArray(row.casos) ? row.casos : [],
+        turnos: row.turnos && Object.keys(row.turnos).length ? row.turnos : TURNOS_INICIALES,
+        medicos: row.medicos && Object.keys(row.medicos).length ? row.medicos : MEDICOS_INICIALES,
+        operadores: normalizarOperadores(row.operadores)
+      };
+      poblarOperadoresMed();
+      if (sesionMed) {
+        if (notificar) revisarNuevasAtencionesMedico(estadoApp.casos);
+        render();
+      }
+    }
+
+    async function sincronizarDesdeNube(notificar = true) {
+      setEstadoNubeMed("Nube: Sincronizando...");
+      const { data, error } = await sb
+        .from("operacion_estado")
+        .select("*")
+        .eq("id", "principal")
+        .maybeSingle();
+
+      if (error) { setEstadoNubeMed("Nube Error: " + error.message); return; }
+      if (!data) { setEstadoNubeMed("Nube: Sin datos aún"); return; }
+      setEstadoNubeMed("Nube: En vivo");
+      aplicarEstado(data, notificar);
+    }
+
+    async function guardarEnNube() {
+      if (sesionMed) render();
+      setEstadoNubeMed("Nube: Guardando...");
+      const { error } = await sb
+        .from("operacion_estado")
+        .update({ casos: estadoApp.casos, actualizado_en: new Date().toISOString() })
+        .eq("id", "principal");
+
+      setEstadoNubeMed(error ? "Nube Error: " + error.message : "Nube: En vivo");
+    }
+
+    sb.channel("rt-medicos")
+      .on("postgres_changes", { event: "*", schema: "public", table: "operacion_estado", filter: "id=eq.principal" },
+        (payload) => {
+          if (payload.new) {
+            setEstadoNubeMed("Nube: En vivo");
+            aplicarEstado(payload.new, true);
+          }
+        })
+      .subscribe();
+
+    function buscarMedicoCredencial(user, pass) {
+      const medicos = estadoApp.medicos || MEDICOS_INICIALES;
+      for (const emp of Object.keys(medicos)) {
+        const found = (medicos[emp] || []).find(m => m.user === user && m.pass === pass);
+        if (found) return { empresa: emp, ...found };
+      }
+      return null;
+    }
+
+    document.getElementById("formLoginMed").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      desbloquearAudio();
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+      await sincronizarDesdeNube(false);
+      const u = document.getElementById("medUser").value.trim();
+      const p = document.getElementById("medPass").value.trim();
+      const med = buscarMedicoCredencial(u, p);
+      if (!med) {
+        document.getElementById("medErr").textContent = "Usuario o clave médicos incorrectos.";
+        return;
+      }
+      sesionMed = { usuario: med.user, nombre: med.nombre, empresa: med.empresa };
+      document.getElementById("medErr").textContent = "";
+      document.getElementById("secLogin").classList.add("hidden");
+      document.getElementById("secApp").classList.remove("hidden");
+
+      asignadosConocidos.clear();
+      obtenerCasosAsignadosMedico(estadoApp.casos, sesionMed, estadoApp.turnos)
+        .forEach(c => asignadosConocidos.add(c.codigo));
+
+      const uniFijada = obtenerUnidadFijada(med.empresa, med.nombre);
+      poblarOperadoresMed();
+      document.getElementById("tituloMed").textContent = `Médicos — ${med.empresa}`;
+      document.getElementById("subtituloMed").textContent = `${med.nombre} · Unidad: ${uniFijada} · Fecha: ${hoyISO()}`;
+      document.getElementById("medInfoEmpresa").textContent = med.empresa;
+      document.getElementById("medInfoNombre").textContent = med.nombre;
+      document.getElementById("medInfoUnidad").textContent = uniFijada;
+      render();
+    });
+
+    function cerrarSesion() {
+      sesionMed = null;
+      codigoCierreActivo = null;
+      asignadosConocidos.clear();
+      document.getElementById("secApp").classList.add("hidden");
+      document.getElementById("secLogin").classList.remove("hidden");
+      document.getElementById("cardCierreMedico").classList.add("hidden");
+    }
+
+    async function marcarEstadoMedico(codigo, nuevoEstado) {
+      const operador = document.getElementById("medOperadorSel").value;
+      estadoApp.casos = estadoApp.casos.map(c => {
+        if (c.codigo !== codigo) return c;
+        return {
+          ...c,
+          operador,
+          medicoAsignado: sesionMed.nombre,
+          estado: nuevoEstado,
+          tiempos: { ...c.tiempos, [nuevoEstado]: horaNow() }
+        };
+      });
+      if (nuevoEstado === "FinalizacionC1") abrirCierreMedico(codigo);
+      await guardarEnNube();
+    }
+
+    function toggleMedDetalle() {
+      const esSi = document.getElementById("c_medicacion").value === "Si";
+      const inp = document.getElementById("c_medDetalle");
+      inp.classList.toggle("hidden", !esSi);
+      inp.required = esSi;
+    }
+
+    function toggleReposoJust() {
+      const es72 = document.getElementById("c_reposo").value === "72 horas";
+      const inp = document.getElementById("c_just72");
+      inp.classList.toggle("hidden", !es72);
+      inp.required = es72;
+    }
+
+    function abrirCierreMedico(codigo) {
+      codigoCierreActivo = codigo;
+      const c = estadoApp.casos.find(x => x.codigo === codigo);
+      if (!c) return;
+      document.getElementById("cardCierreMedico").classList.remove("hidden");
+      document.getElementById("c_apellidosNombres").value = c.cierre?.apellidosNombres || c.paciente;
+      document.getElementById("c_horaLlegada").value = c.cierre?.horaLlegada || c.tiempos.Llegada || "";
+      document.getElementById("c_horaFin").value = c.cierre?.horaFin || c.tiempos.FinalizacionC1 || horaNow();
+      document.getElementById("c_diagnostico").value = c.cierre?.diagnostico || "";
+      document.getElementById("c_cie10").value = c.cierre?.cie10 || "";
+      document.getElementById("c_medicacion").value = c.cierre?.medicacion || "No";
+      toggleMedDetalle();
+      document.getElementById("c_medDetalle").value = c.cierre?.medDetalle || "";
+      document.getElementById("c_receta").value = c.cierre?.receta || "No";
+      document.getElementById("c_reposo").value = c.cierre?.reposo || "No aplica";
+      toggleReposoJust();
+      document.getElementById("c_just72").value = c.cierre?.just72 || "";
+      document.getElementById("c_manchester").value = c.cierre?.manchester || "";
+      document.getElementById("c_copagoValor").value = c.cierre?.copagoValor ?? "0.00";
+      document.getElementById("c_copagoForma").value = c.cierre?.copagoForma || "Efectivo";
+      document.getElementById("boxCierreMedico").textContent = c.cierre?.texto || "";
+    }
+
+    async function guardarCierreMedico(e) {
+      e.preventDefault();
+      if (!codigoCierreActivo) return;
+      const c = estadoApp.casos.find(x => x.codigo === codigoCierreActivo);
+      if (!c) return;
+
+      const apellidosNombres = document.getElementById("c_apellidosNombres").value.trim();
+      const horaLlegada = document.getElementById("c_horaLlegada").value.trim();
+      const horaFin = document.getElementById("c_horaFin").value.trim();
+      const diagnostico = document.getElementById("c_diagnostico").value.trim();
+      const cie10 = document.getElementById("c_cie10").value.trim().toUpperCase();
+      const medicacion = document.getElementById("c_medicacion").value;
+      const medDetalle = medicacion === "Si" ? document.getElementById("c_medDetalle").value.trim() : "";
+      const receta = document.getElementById("c_receta").value;
+      const reposo = document.getElementById("c_reposo").value;
+      const just72 = reposo === "72 horas" ? document.getElementById("c_just72").value.trim() : "";
+      const manchester = document.getElementById("c_manchester").value;
+      const copagoValor = document.getElementById("c_copagoValor").value;
+      const copagoForma = document.getElementById("c_copagoForma").value;
+
+      const texto = [
+        `📋 CIERRE DE CASO MÉDICO — ${c.empresa}`,
+        `Fecha: ${c.fecha} | Código: ${c.codigo} | Seguro: ${c.seguro}`,
+        `Médico: ${sesionMed.nombre} | Operador: ${c.operador || "-"} | Unidad: ${c.unidad || "-"}`,
+        `Apellidos y nombres: ${apellidosNombres}`,
+        `Hora de llegada: ${horaLlegada}`,
+        `Hora de finalización: ${horaFin}`,
+        `Diagnóstico: ${diagnostico}`,
+        `CIE-10: ${cie10}`,
+        `Medicación: ${medicacion}${medicacion === "Si" ? ` (${medDetalle})` : ""}`,
+        `Receta: ${receta}`,
+        `Reposo: ${reposo}${reposo === "72 horas" ? ` — Justificación: ${just72}` : ""}`,
+        `Código Manchester: ${manchester}`,
+        `Copago: $${Number(copagoValor).toFixed(2)} (${copagoForma})`
+      ].join("\n");
+
+      c.estado = "FinalizacionC1";
+      c.tiempos = { ...c.tiempos, FinalizacionC1: c.tiempos.FinalizacionC1 || horaNow() };
+      c.cierre = {
+        apellidosNombres, horaLlegada, horaFin, diagnostico, cie10,
+        medicacion, medDetalle, receta, reposo, just72, manchester,
+        copagoValor, copagoForma, texto
+      };
+
+      document.getElementById("boxCierreMedico").textContent = texto;
+      await guardarEnNube();
+    }
+
+    function renderFichaMedico(c) {
+      const url = c.archivo?.url || c.archivo?.dataUrl;
+      const esImg = c.archivo?.esImagen || (url && /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url)) || (url && url.startsWith("data:image/"));
+      if (!c.fichaRef && !url) return "";
+
+      let html = `<div class="ficha-panel">`;
+      if (c.fichaRef) {
+        html += /^https?:\/\//i.test(c.fichaRef.trim())
+          ? `<a class="ficha-btn" href="${c.fichaRef.trim()}" target="_blank" rel="noopener">Abrir enlace de ficha</a> `
+          : `<div><small><b>Nota de ficha:</b> ${c.fichaRef}</small></div>`;
+      }
+      if (url) {
+        if (esImg) {
+          html += `
+            <small style="color:var(--muted)">Ficha del seguro (toca la imagen para ampliar):</small>
+            <img class="ficha-img" src="${url}" alt="Ficha médica" onclick="abrirVisorFicha('${url}')" />
+            <a class="ficha-btn" href="${url}" target="_blank" rel="noopener">Abrir imagen completa</a>
+          `;
+        } else {
+          html += `<a class="ficha-btn" href="${url}" target="_blank" rel="noopener">Ver / Descargar ficha (${c.archivo?.nombre || "documento"})</a>`;
+        }
+      }
+      html += `</div>`;
+      return html;
+    }
+
+    function renderResumenMedicosHoy(casos) {
+      const medicosEmpresa = (estadoApp.medicos || {})[sesionMed.empresa] || [];
+      const delDiaEmpresa = casos.filter(c => c.fecha === hoyISO() && c.empresa === sesionMed.empresa);
+
+      const mapa = new Map();
+      for (const m of medicosEmpresa) {
+        mapa.set(m.nombre, { medico: m.nombre, ingresadas: 0, asistidas: 0, finalizadas: 0, pendientes: 0 });
+      }
+
+      for (const c of delDiaEmpresa) {
+        const med = { empresa: sesionMed.empresa, nombre: c.medicoAsignado || "" };
+        if (!med.nombre) continue;
+        if (!mapa.has(med.nombre)) {
+          mapa.set(med.nombre, { medico: med.nombre, ingresadas: 0, asistidas: 0, finalizadas: 0, pendientes: 0 });
+        }
+      }
+
+      for (const [nombreMed, stats] of mapa.entries()) {
+        const medObj = { empresa: sesionMed.empresa, nombre: nombreMed };
+        const asignados = obtenerCasosAsignadosMedico(delDiaEmpresa, medObj, estadoApp.turnos);
+        stats.ingresadas = asignados.length;
+        stats.asistidas = asignados.filter(esAsistida).length;
+        stats.finalizadas = asignados.filter(esFinalizada).length;
+        stats.pendientes = asignados.filter(esPendiente).length;
+      }
+
+      const filas = Array.from(mapa.values()).sort((a, b) =>
+        (a.medico === sesionMed.nombre ? -1 : b.medico === sesionMed.nombre ? 1 : b.ingresadas - a.ingresadas)
+      );
+
+      document.getElementById("tbodyMedicosHoy").innerHTML = filas.length
+        ? filas.map(f => `
+            <tr>
+              <td><b>${f.medico}</b> ${f.medico === sesionMed.nombre ? `<span class="code-tag">Tú</span>` : ""}</td>
+              <td><b>${f.ingresadas}</b></td>
+              <td><span style="color:var(--blue);font-weight:700;">${f.asistidas}</span></td>
+              <td><span style="color:var(--green);font-weight:700;">${f.finalizadas}</span></td>
+              <td><span style="color:var(--amber);font-weight:700;">${f.pendientes}</span></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Sin médicos registrados.</td></tr>`;
+    }
+
+    function renderResumenSegurosMedicoHoy(miosHoy) {
+      const mapa = new Map();
+      for (const c of miosHoy) {
+        const sg = (c.seguro || "SIN SEGURO").trim().toUpperCase();
+        if (!mapa.has(sg)) {
+          mapa.set(sg, { seguro: sg, ingresadas: 0, asistidas: 0, finalizadas: 0, pendientes: 0 });
+        }
+        const item = mapa.get(sg);
+        item.ingresadas += 1;
+        if (esAsistida(c)) item.asistidas += 1;
+        if (esFinalizada(c)) item.finalizadas += 1;
+        if (esPendiente(c)) item.pendientes += 1;
+      }
+
+      const filas = Array.from(mapa.values()).sort((a, b) => b.ingresadas - a.ingresadas || a.seguro.localeCompare(b.seguro));
+      document.getElementById("tbodySegurosMedicoHoy").innerHTML = filas.length
+        ? filas.map(s => `
+            <tr>
+              <td><b>${s.seguro}</b></td>
+              <td><b>${s.ingresadas}</b></td>
+              <td><span style="color:var(--blue);font-weight:700;">${s.asistidas}</span></td>
+              <td><span style="color:var(--green);font-weight:700;">${s.finalizadas}</span></td>
+              <td><span style="color:var(--amber);font-weight:700;">${s.pendientes}</span></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Sin atenciones hoy para este médico.</td></tr>`;
+    }
+
+    function render() {
+      if (!sesionMed) return;
+      const casos = estadoApp.casos || [];
+      const uniFijada = obtenerUnidadFijada(sesionMed.empresa, sesionMed.nombre);
+      document.getElementById("medInfoUnidad").textContent = uniFijada;
+      document.getElementById("subtituloMed").textContent = `${sesionMed.nombre} · Unidad: ${uniFijada} · Fecha: ${hoyISO()}`;
+
+      const listaCasos = obtenerCasosAsignadosMedico(casos, sesionMed, estadoApp.turnos);
+      const miosHoy = listaCasos.filter(c => c.fecha === hoyISO());
+
+      document.getElementById("kpisMed").innerHTML = `
+        <div class="kpi"><small>Ingresadas hoy</small><b>${miosHoy.length}</b></div>
+        <div class="kpi"><small>Asistidas hoy</small><b style="color:var(--blue)">${miosHoy.filter(esAsistida).length}</b></div>
+        <div class="kpi"><small>Finalizadas (C1)</small><b style="color:var(--green)">${miosHoy.filter(esFinalizada).length}</b></div>
+        <div class="kpi"><small>Pendientes hoy</small><b style="color:var(--amber)">${miosHoy.filter(esPendiente).length}</b></div>
+      `;
+
+      renderResumenMedicosHoy(casos);
+      renderResumenSegurosMedicoHoy(miosHoy);
+
+      document.getElementById("listaCasosMedico").innerHTML = listaCasos.length ? listaCasos.map(c => {
+        const st = ESTADOS_META[c.estado] || { label: c.estado, cls: "Pendiente" };
+        const pasos = [
+          { k: "Avanzando", txt: "Avanzando o recibido" },
+          { k: "Llegada", txt: "Llegada al lugar" },
+          { k: "IngresoC3", txt: "Ingreso con paciente (C3)" },
+          { k: "FinalizacionC1", txt: "Finalización (C1)" }
+        ];
+        return `
+          <div class="card" style="background:#f8fafc;">
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <div>
+                <span class="code-tag">${c.codigo}</span> · <b>${c.paciente}</b> (${c.seguro})<br>
+                <small style="color:var(--muted)">${c.direccion} · Unidad: ${c.unidad || uniFijada}</small>
+                ${c.detalleExtra ? `<br><small>${c.detalleExtra}</small>` : ""}
+              </div>
+              <span class="badge ${st.cls}">${st.label}</span>
+            </div>
+            ${renderFichaMedico(c)}
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+              ${pasos.map(p => {
+                const done = Boolean(c.tiempos && c.tiempos[p.k]);
+                return `<button type="button" class="step ${p.k === "FinalizacionC1" ? "c1" : ""} ${done ? "done" : ""}" onclick="marcarEstadoMedico('${c.codigo}', '${p.k}')">${p.txt}${done ? " (" + c.tiempos[p.k] + ")" : ""}</button>`;
+              }).join("")}
+              ${esFinalizada(c) ? `<button type="button" class="sec sm" onclick="abrirCierreMedico('${c.codigo}')">Completar / Ver cierre</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("") : `<p style="color:var(--muted)">No tienes atenciones asignadas en ${uniFijada}.</p>`;
+    }
+  </script>
+</body>
+</html>
